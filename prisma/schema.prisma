@@ -1,0 +1,293 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id            String   @id @default(cuid())
+  phoneNumber   String   @unique
+  email         String?
+  name          String?
+  isVerified    Boolean  @default(false)
+  isVendor      Boolean  @default(false)
+  vendorStatus  VendorStatus?
+  language      String   @default("en") // ISO 639-1 language code
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  profile       UserProfile?
+  sessions      Session[]
+  conversations Conversation[]
+  negotiations  Negotiation[]
+  priceAlerts   PriceAlert[]
+  preferences   UserPreferences?
+
+  @@index([phoneNumber])
+  @@index([isVendor])
+}
+
+enum VendorStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model UserProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar      String?
+  bio         String?
+  location    String?
+  state       String?
+  district    String?
+  pincode     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserPreferences {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  preferredLanguage String @default("en")
+  currency        String   @default("INR")
+  notifications   Boolean  @default(true)
+  voiceEnabled    Boolean  @default(true)
+  highContrast    Boolean  @default(false)
+  largeTargets    Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+// Authentication
+model OTP {
+  id          String   @id @default(cuid())
+  phoneNumber String
+  code        String
+  expiresAt   DateTime
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([phoneNumber, code])
+  @@index([expiresAt])
+}
+
+// Language & Translation
+model Translation {
+  id              String   @id @default(cuid())
+  sourceText      String
+  sourceLanguage  String
+  targetLanguage  String
+  translatedText  String
+  confidence      Float?
+  context         String?  // JSON string for context
+  createdAt       DateTime @default(now())
+
+  @@index([sourceLanguage, targetLanguage])
+  @@index([sourceText])
+}
+
+model TradeTerminology {
+  id            String   @id @default(cuid())
+  term          String
+  language      String
+  meaning       String
+  category      String?
+  context       String?  // JSON string
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([term, language])
+  @@index([language])
+  @@index([category])
+}
+
+// Market Data & Price Discovery
+model Commodity {
+  id          String   @id @default(cuid())
+  name        String
+  nameHindi   String?
+  nameBengali String?
+  nameTamil   String?
+  nameTelugu  String?
+  nameGujarati String?
+  namePunjabi String?
+  category    String
+  unit        String   // kg, quintal, ton, etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prices      MarketPrice[]
+  alerts      PriceAlert[]
+
+  @@index([category])
+  @@index([name])
+}
+
+model MarketPrice {
+  id            String   @id @default(cuid())
+  commodityId   String
+  commodity     Commodity @relation(fields: [commodityId], references: [id], onDelete: Cascade)
+  mandi         String?  // Mandi name
+  state         String
+  district      String?
+  minPrice      Float
+  maxPrice      Float
+  modalPrice    Float    // Most common price
+  quality       String?  // Grade/Quality
+  source        String?  // API source
+  recordedAt    DateTime
+  createdAt     DateTime @default(now())
+
+  @@index([commodityId, recordedAt])
+  @@index([state, district])
+  @@index([recordedAt])
+}
+
+model PriceAlert {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  commodityId String
+  commodity   Commodity @relation(fields: [commodityId], references: [id], onDelete: Cascade)
+  targetPrice Float
+  condition   AlertCondition
+  isActive    Boolean  @default(true)
+  triggeredAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([commodityId])
+  @@index([isActive])
+}
+
+enum AlertCondition {
+  ABOVE
+  BELOW
+  EQUAL
+}
+
+// Negotiation & Conversation
+model Conversation {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String?
+  language    String   @default("en")
+  status      ConversationStatus @default(ACTIVE)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  messages    Message[]
+  negotiation Negotiation?
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum ConversationStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         MessageSender
+  content        String
+  originalLanguage String
+  translatedContent String?
+  targetLanguage String?
+  isVoice        Boolean  @default(false)
+  audioUrl       String?
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+enum MessageSender {
+  USER
+  ASSISTANT
+}
+
+model Negotiation {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId  String   @unique
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  commodityId     String?
+  commodity       Commodity? @relation(fields: [commodityId], references: [id])
+  initialPrice    Float?
+  currentPrice    Float?
+  targetPrice     Float?
+  quantity        Float?
+  quality         String?
+  status          NegotiationStatus @default(ACTIVE)
+  strategy        String?  // JSON string for strategy
+  riskScore       Float?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  history         NegotiationHistory[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum NegotiationStatus {
+  ACTIVE
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+model NegotiationHistory {
+  id            String   @id @default(cuid())
+  negotiationId String
+  negotiation   Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  action        String   // offer, counter-offer, accept, reject
+  price         Float?
+  reason        String?
+  metadata      String?  // JSON string
+  createdAt     DateTime @default(now())
+
+  @@index([negotiationId, createdAt])
+}
+
+// Caching & Performance
+model CacheEntry {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON string
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([key])
+}
