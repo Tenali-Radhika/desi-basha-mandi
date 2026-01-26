@@ -25,9 +25,9 @@
 ### 3. Authentication & User Management
 - [x] 3.1 Implement phone number-based authentication
 - [x] 3.2 Build OTP verification system
-- [ ] 3.3 Add biometric authentication support
-- [ ] 3.4 Create guest mode with limited features
-- [ ] 3.5 Implement vendor verification workflow
+- [x] 3.3 Add biometric authentication support
+- [x] 3.4 Create guest mode with limited features
+- [x] 3.5 Implement vendor verification workflow
 - [x] 3.6 Build user profile management
 - [x] 3.7 Add language preference settings
 - [x] 3.8 Create onboarding flow for new users
